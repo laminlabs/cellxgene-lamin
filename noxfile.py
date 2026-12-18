@@ -61,4 +61,5 @@ def docs(session):
 
     run(session, "lamin init --storage ./docsbuild --modules bionty")
     build_docs(session, strict=False)
+    run(session, "lamin disconnect")
     upload_docs_artifact()
