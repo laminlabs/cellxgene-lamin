@@ -42,11 +42,6 @@ jobs:
           path: ~/postgres.tar
           key: cache-postgres-0
 
-      - uses: aws-actions/configure-aws-credentials@v2
-        with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          aws-region: eu-central-1
       - name: Cache postgres miss
         if: steps.cache-postgres.outputs.cache-hit != 'true'
         run: docker pull postgres:latest && docker image save postgres:latest --output ~/postgres.tar
@@ -54,7 +49,8 @@ jobs:
         if: steps.cache-postgres.outputs.cache-hit == 'true'
         run: docker image load --input ~/postgres.tar
       - run: |
-          pip install "laminci@git+https://x-access-token:${{ secrets.LAMIN_BUILD_DOCS }}@github.com/laminlabs/laminci"
+          pip install uv
+          uv pip install --system "laminci@git+https://github.com/laminlabs/laminci"
           sudo apt-get -y install graphviz
 
       - run: nox -s lint
@@ -75,25 +71,16 @@ jobs:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
-      - name: checkout lndocs
-        uses: actions/checkout@v5
-        with:
-          repository: laminlabs/lndocs
-          ssh-key: ${{ secrets.READ_LNDOCS }}
-          path: lndocs
-          ref: main
-      - uses: aws-actions/configure-aws-credentials@v1
-        with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          aws-region: us-east-1
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
-      - run: pip install "laminci@git+https://x-access-token:${{ secrets.LAMIN_BUILD_DOCS }}@github.com/laminlabs/laminci"
+      - run: pip install uv
+      - run: uv pip install --system "laminci[save-docs]@git+https://github.com/laminlabs/laminci" git+https://github.com/laminlabs/lndocs
       - run: nox -s "install(group='docs')"
       - uses: actions/download-artifact@v4
       - run: nox -s docs
+        env:
+          LAMIN_API_KEY: ${{ secrets.LAMIN_API_KEY_LAMINDB_DEV_BOT }}
       - uses: nwtgck/actions-netlify@v1.2
         with:
           publish-dir: "_build/html"
